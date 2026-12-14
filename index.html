@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>燃烧战车 · ASSAULT GEAR 本地离线版</title>
+<title>燃烧战车 · ASSAULT GEAR 网页联机版</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0a0f1c;color:#dce8f8;font:14px "PingFang SC","Microsoft YaHei",system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;user-select:none}
@@ -79,13 +79,11 @@ dialog::backdrop{background:#050912cc}
   <div class="topbar">
     <div class="brand">
       <h1>⚔ 燃烧战车</h1>
-      <small>ASSAULT GEAR · 韩服 248 离线单机复刻</small>
+      <small>ASSAULT GEAR · 支持好友联机</small>
     </div>
     <div class="grp">
       <span class="pill" id="profilePill"></span>
       <button class="pri" id="netBtn">好友联机</button>
-      <button class="cyan" id="loadAssetsBtn" title="从本机选择 assets 文件夹加载原版画面与音效（纯本地读取，不上传）">载入本地素材</button>
-      <input type="file" id="assetDir" webkitdirectory multiple hidden>
       <button id="aimToggle" title="切换原版经典瞄准或轨迹辅助">经典瞄准</button>
       <button id="bgmBtn">BGM 关</button>
       <button id="muteBtn">音效 开</button>
@@ -199,7 +197,7 @@ dialog::backdrop{background:#050912cc}
 
 <dialog id="helpDlg">
   <h2 style="margin:0 0 8px;color:#ffd066">原版《燃烧战车》玩法说明</h2>
-  <p style="margin:6px 0">本页面依据韩服 248 与新浪 iGame 原版手册离线复刻，保留了<b>频道大厅 → 准备房间 → 对局结算</b>完整循环，无需官方服务器即可本地游玩。</p>
+  <p style="margin:6px 0">本页面依据韩服 248 与新浪 iGame 原版手册复刻，保留<b>频道大厅 → 准备房间 → 对局结算</b>完整循环；单机可与电脑 AI 对战，也可点顶栏「好友联机」用房卡邀请好友线上 1v1。</p>
   <p style="margin:6px 0"><b>核心规则：</b>每手 20 秒。移动与技能共用燃料，耗时越短、用技能越轻，下轮补油越多（HUD 燃料右侧实时预览）。首轮各队随机交替，之后按 <b>Turn Rate 行动值</b>低者先动（F2 另加 50，F3 另加 100）。每四手切换昼夜，夜间伤害 +10%、移速 −10%。</p>
   <p style="margin:6px 0"><b>操作方式：</b>← → 或画布右键移动，↑ ↓ 或左键点车旁角度扇区调角，Q 原地转向，F1–F3（或 1–3）切技能，空格按住蓄力松开发射，T 切目标，B 商店，F9 跳过，滚轮缩放，中键回本车。</p>
   <p style="margin:6px 0"><b>经典算风：</b>默认开启无透视抛物线，观察地图环境动画（雪、雨、树叶、气泡、火球等）判断风力方向，结合力度条上方 <b>G</b> 刻度与上次力度线修正落点；也可点击顶栏切换「轨迹辅助」。</p>
@@ -208,13 +206,13 @@ dialog::backdrop{background:#050912cc}
 
 <dialog id="netDlg">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-    <h2 style="margin:0;font-size:17px;color:#ffd066">好友在线联机（WebRTC P2P）</h2>
+    <h2 style="margin:0;font-size:17px;color:#ffd066">好友在线联机 · 6 位房间号</h2>
     <button id="netClose">关闭</button>
   </div>
-  <p style="font-size:12px;color:#aac4e4;margin:8px 0">房主创建房间后把邀请链接或 4 位房间号发给好友，好友打开网页即可实时 1v1 对战。</p>
+  <p style="font-size:12px;color:#aac4e4;margin:8px 0">房主点「创建联机房」得到 6 位房间号，把房间号或邀请链接发给好友；好友打开网页输入房间号即可 1v1 对战。联机走公共 MQTT 中继，不需要自建服务器，也不需要双方在同一网络。</p>
   <div class="grp" style="margin:10px 0">
     <button class="pri" id="hostBtn">创建联机房</button>
-    <input id="joinCode" placeholder="输入4位房间号" maxlength="6" style="width:130px;padding:7px 10px;background:#0b1322;border:1px solid #41597d;border-radius:6px">
+    <input id="joinCode" placeholder="输入6位房间号" maxlength="8" style="width:150px;padding:7px 10px;background:#0b1322;border:1px solid #41597d;border-radius:6px">
     <button class="cyan" id="joinBtn">加入房间</button>
     <button id="netLeaveBtn" hidden>断开联机</button>
   </div>
@@ -226,7 +224,6 @@ dialog::backdrop{background:#050912cc}
 </dialog>
 
 <script src="assets/manifest.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script>
 const $=s=>document.querySelector(s),c=$('#gameCanvas'),g=c.getContext('2d'),W=1120,H=520,pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const teamColors=['#55e4ee','#ff7b61','#ffd866','#c59bff'],teamNames=['A队','B队','C队','D队']
@@ -392,25 +389,6 @@ async function bootAssets(){
   await applyAssets(await r.json())
  }catch{}
 }
-$('#loadAssetsBtn').onclick=()=>$('#assetDir').click()
-$('#assetDir').onchange=async e=>{
- let files=[...(e.target.files||[])];if(!files.length)return
- BLOB_MAP={};let mfFile=null
- for(let f of files){
-  let rel=(f.webkitRelativePath||f.name).replace(/\\/g,'/')
-  let idx=rel.indexOf('assets/')
-  let key=idx>=0?rel.slice(idx):('assets/'+rel.replace(/^[^/]+\//,''))
-  if(key.endsWith('manifest.json'))mfFile=f
-  else BLOB_MAP[key]=URL.createObjectURL(f)
- }
- if(!mfFile){alert('未在所选文件夹中找到 manifest.json，请选择本地的 assets 文件夹。');return}
- try{
-  let mf=JSON.parse(await mfFile.text())
-  await applyAssets(mf)
-  $('#loadAssetsBtn').textContent='已载入原版素材 ✓'
-  pop('已从本地载入原版场景、战车与音效！')
- }catch{alert('读取 manifest.json 失败')}
-}
 function updateBgm(){
  if(!bgmOn||muted||!ASSETS?.bgm?.length){if(bgmEl){bgmEl.pause()}return}
  let src=resolveAsset(ASSETS.bgm[scene%ASSETS.bgm.length])
@@ -467,82 +445,227 @@ function drawOrigTank(ctx,carId,x,y,scale=1,flip=1,tilt=0,moving=false,at=0){
  ctx.restore();return true
 }
 
-// ==================== 好友在线联机（PeerJS WebRTC） ====================
-let net={active:false,role:null,myTeam:0,peer:null,conn:null,code:'',lastSync:0}
-function netSend(msg){if(net.active&&net.conn&&net.conn.open)try{net.conn.send(msg)}catch{}}
-function setNetStatus(txt){$('#netStatus').textContent=txt;$('#netLeaveBtn').hidden=!net.peer;$('#netBtn').textContent=net.active?'联机中 ('+net.code+')':'好友联机'}
-function netDisconnect(){
- if(net.conn)try{net.conn.close()}catch{}
- if(net.peer)try{net.peer.destroy()}catch{}
- net={active:false,role:null,myTeam:0,peer:null,conn:null,code:'',lastSync:0}
- $('#inviteBar').hidden=true;setNetStatus('当前状态：单机模式')
+// ==================== 好友在线联机（MQTT over WebSocket 房间中继，无需自建服务器） ====================
+const NET_PREFIX='ag248/web/v1/'
+const MQTT_URLS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt']
+const NET_CODE_CHARS='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+let net={active:false,role:null,myTeam:0,code:'',clientId:'',mqtt:null,guestId:'',lastSync:0,lastHeard:0,hbTimer:null,joinTimer:null,pendingSync:null}
+
+// 极简 MQTT 3.1.1 客户端（CONNECT / SUBSCRIBE / PUBLISH QoS0 / PINGREQ）
+const mqBytes=(...parts)=>{
+ let ps=parts.map(v=>typeof v==='string'?new TextEncoder().encode(v):v),n=0
+ ps.forEach(p=>n+=p.length)
+ let o=new Uint8Array(n),i=0;ps.forEach(p=>{o.set(p,i);i+=p.length})
+ return o
 }
-function bindConn(conn,role){
- net.conn=conn;net.role=role;net.myTeam=role==='host'?0:1
- conn.on('open',()=>{
-  net.active=true;setNetStatus('已连接好友！'+(role==='host'?'你是房主（A队），可在准备房间选图选车后点击 START 开局。':'你已加入房间（B队），等待房主开局…'))
-  $('#netDlg').close()
-  if(role==='host'){
-   enterRoom({no:net.code,title:'好友联机房 #'+net.code,map:0,mode:'normal',items:true,hotseat:false,slots:[['player',0,selectedCar===10?0:selectedCar],['player',1,1]]})
-   pop('好友已加入！选好地图点 START 开局')
-  }else{
-   pop('已加入房主 #'+net.code+'，等待房主开局…')
-   enterRoom({no:net.code,title:'好友联机房 #'+net.code,map:0,mode:'normal',items:true,hotseat:false,slots:[['player',0,0],['player',1,selectedCar===10?1:selectedCar]]})
-  }
+const mqVarint=n=>{let b=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;b.push(d)}while(n>0);return new Uint8Array(b)}
+const mqStr=s=>{let b=new TextEncoder().encode(s);return mqBytes(new Uint8Array([(b.length>>8)&255,b.length&255]),b)}
+const mq16=n=>new Uint8Array([(n>>8)&255,n&255])
+const mqPkt=(t,body)=>mqBytes(new Uint8Array([t]),mqVarint(body.length),body)
+
+class MiniMqtt{
+ constructor(url,id){this.url=url;this.id=id;this.ws=null;this.buf=new Uint8Array(0);this.pid=1;this.onmsg=null;this.onclose=null;this.ping=null}
+ connect(){
+  return new Promise((res,rej)=>{
+   let done=false
+   const ws=new WebSocket(this.url,['mqtt']);ws.binaryType='arraybuffer';this.ws=ws
+   const to=setTimeout(()=>{if(!done){done=true;rej(new Error('连接超时'));try{ws.close()}catch{}}},10000)
+   ws.onopen=()=>{try{ws.send(mqPkt(0x10,mqBytes(mqStr('MQTT'),new Uint8Array([4,0x02]),mq16(55),mqStr(this.id))))}catch{rej(new Error('发送失败'))}}
+   ws.onerror=()=>{if(!done){done=true;clearTimeout(to);rej(new Error('网络不可用'))}}
+   ws.onclose=()=>{clearTimeout(to);clearInterval(this.ping);if(!done){done=true;rej(new Error('连接被关闭'))}this.onclose&&this.onclose()}
+   ws.onmessage=ev=>{
+    const d=new Uint8Array(ev.data),nb=new Uint8Array(this.buf.length+d.length)
+    nb.set(this.buf);nb.set(d,this.buf.length);this.buf=nb
+    while(this.buf.length>1){
+     let mult=1,len=0,i=1,ok=true
+     while(true){if(i>=this.buf.length){ok=false;break}const b=this.buf[i++];len+=(b&127)*mult;mult*=128;if(!(b&128))break}
+     if(!ok)break
+     if(this.buf.length<i+len)break
+     const type=this.buf[0]>>4,body=this.buf.slice(i,i+len);this.buf=this.buf.slice(i+len)
+     if(type===2){if(!done){done=true;clearTimeout(to);this.ping=setInterval(()=>{try{ws.send(new Uint8Array([0xc0,0x00]))}catch{}},25000)}res()}
+     else if(type===3){
+      const tl=(body[0]<<8)|body[1],topic=new TextDecoder().decode(body.slice(2,2+tl)),payload=new TextDecoder().decode(body.slice(2+tl))
+      this.onmsg&&this.onmsg(topic,payload)
+     }
+    }
+   }
+  })
+ }
+ sub(topic){this.ws.send(mqPkt(0x82,mqBytes(mq16(this.pid++),mqStr(topic),new Uint8Array([0]))))}
+ pub(topic,msg){this.ws.send(mqPkt(0x30,mqBytes(mqStr(topic),new TextEncoder().encode(msg))))}
+ close(){clearInterval(this.ping);try{this.ws&&this.ws.close()}catch{}}
+}
+
+function netCode(){let s='';for(let i=0;i<6;i++)s+=NET_CODE_CHARS[Math.floor(Math.random()*NET_CODE_CHARS.length)];return s}
+function netTopic(){return NET_PREFIX+net.code}
+function setNetStatus(txt){$('#netStatus').textContent='当前状态：'+txt;$('#netLeaveBtn').hidden=!net.mqtt;$('#netBtn').textContent=net.active?'联机中 ('+net.code+')':'好友联机'}
+function netSend(msg){if(!net.mqtt||!net.mqtt.ws||net.mqtt.ws.readyState!==1)return;msg.from=net.clientId;try{net.mqtt.pub(netTopic(),JSON.stringify(msg))}catch{}}
+function netPose(force){
+ if(!net.active||phase!=='aim'||cur().team!==net.myTeam)return
+ if(!force&&age-net.lastSync<.08)return
+ net.lastSync=age;netSend({type:'pose',x:cur().x,y:cur().y,a:cur().a,facing:cur().facing,s:cur().s,f:cur().fuel})
+}
+function netDisconnect(silent){
+ clearInterval(net.hbTimer);clearInterval(net.joinTimer)
+ if(net.mqtt){if(net.active&&!silent){try{netSend({type:'bye'})}catch{}}try{net.mqtt.close()}catch{}}
+ net={active:false,role:null,myTeam:0,code:'',clientId:'',mqtt:null,guestId:'',lastSync:0,lastHeard:0,hbTimer:null,joinTimer:null,pendingSync:null}
+ $('#inviteBar').hidden=true;$('#netLeaveBtn').hidden=true;$('#netBtn').textContent='好友联机'
+ $('#netStatus').textContent='当前状态：单机模式'
+}
+async function netOpen(role,code){
+ netDisconnect(true)
+ net.role=role;net.myTeam=role==='host'?0:1
+ net.code=role==='host'?netCode():(code||'').toUpperCase()
+ net.clientId=(role==='host'?'h':'g')+Date.now().toString(36)+Math.random().toString(36).slice(2,6)
+ let err=null
+ for(const url of MQTT_URLS){
+  try{
+   const c=new MiniMqtt(url,net.clientId)
+   await c.connect()
+   net.mqtt=c
+   c.onmsg=(topic,payload)=>{
+    if(topic!==netTopic())return
+    let d;try{d=JSON.parse(payload)}catch{return}
+    if(!d||d.from===net.clientId)return
+    net.lastHeard=Date.now();handleNetMsg(d)
+   }
+   c.onclose=()=>{if(net.mqtt===c){net.mqtt=null;netDisconnect();pop('联机连接已断开')}}
+   c.sub(netTopic())
+   return true
+  }catch(e){err=e}
+ }
+ throw err||new Error('无法连接联机服务器')
+}
+function netSendCfg(){if(net.role!=='host'||!net.active||!curRoom)return;netSend({type:'cfg',map:curRoom.map|0,mode:curRoom.mode,items:!!curRoom.items,c0:curRoom.slots[0][2],c1:curRoom.slots[1][2]})}
+function netSnapshot(){
+ return {type:'sync',turn,round,wind,crate:crate?{x:Math.round(crate.x),y:Math.round(crate.y)}:null,serial,queue:queue.slice(),
+  ps:players.map(p=>({x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10,a:Math.round(p.a*10)/10,facing:p.facing,s:p.s,hp:p.hp,fuel:Math.round(p.fuel),rate:p.rate,cash:p.cash,shield:p.shield,hide:p.hide,lock:p.lock,blind:p.blind,order:p.order,prev:p.prev}))}
+}
+function applySnapshot(d){
+ if(Number.isFinite(d.turn))turn=d.turn
+ if(Number.isFinite(d.round))round=d.round
+ if(Number.isFinite(d.wind))wind=d.wind
+ crate=d.crate&&Number.isFinite(d.crate.x)?{x:d.crate.x,y:d.crate.y}:null
+ if(Number.isFinite(d.serial))serial=d.serial
+ if(Array.isArray(d.queue))queue=d.queue.slice()
+ if(Array.isArray(d.ps))d.ps.forEach((s,i)=>{
+  let p=players[i];if(!p)return
+  p.x=s.x;p.y=s.y;p.a=s.a;p.facing=s.facing;p.s=s.s;p.hp=s.hp;p.fuel=s.fuel;p.rate=s.rate
+  p.cash=s.cash;p.shield=s.shield;p.hide=s.hide;p.lock=s.lock;p.blind=s.blind;p.order=s.order;p.prev=s.prev
+  p.tilt=CARS[p.car].hover?0:slopeAt(p.x,p.y+17)
  })
- conn.on('data',handleNetMsg)
- conn.on('close',()=>{pop('好友已断开连接');netDisconnect()})
- conn.on('error',()=>{pop('联机连接中断');netDisconnect()})
 }
 function handleNetMsg(d){
  if(!d||!d.type)return
- if(d.type==='car'&&curRoom&&net.role==='host'){curRoom.slots[1][2]=d.car;renderRoom()}
- if(d.type==='start'&&net.role==='guest'){
-  curRoom={no:net.code,title:'联机房 #'+net.code,map:d.map,mode:'normal',items:d.items,hotseat:false,slots:[['player',0,d.c0],['player',1,d.c1]]}
-  startMatch(d)
+ if(d.type==='hb'){if(net.active&&net.role==='guest')netSend({type:'hb'});return}
+ if(d.type==='bye'){
+  if(net.active){pop('好友已离开房间');netDisconnect()}
+  return
  }
- if(d.type==='turn'&&net.role==='guest'){
-  turn=d.turn;round=d.round;wind=d.wind;crate=d.crate
-  beginTurn(true)
+ if(net.role==='host'){
+  if(d.type==='hello'){
+   if(net.active&&d.from!==net.guestId){netSend({type:'busy'});return}
+   net.active=true;net.guestId=d.from;net.lastHeard=Date.now()
+   $('#netDlg').close();$('#inviteBar').hidden=false
+   let myCar=selectedCar===10?randomCar():selectedCar,hisCar=(Number.isFinite(d.car)&&d.car>=0&&d.car<10)?d.car:1
+   enterRoom({no:net.code,title:'好友联机房 #'+net.code,map:0,mode:'normal',items:true,hotseat:false,slots:[['player',0,myCar],['player',1,hisCar]]})
+   netSend({type:'room',map:curRoom.map|0,mode:curRoom.mode,items:true,c0:myCar,c1:hisCar})
+   clearInterval(net.joinTimer)
+   setNetStatus('好友已加入（房间 #'+net.code+'）！选好地图与战车，点 START 开局')
+   pop('好友已加入！选好地图点 START 开局')
+   return
+  }
+  if(!net.active||d.from!==net.guestId)return
+  if(d.type==='car'&&curRoom){curRoom.slots[1][2]=d.car;renderRoom();netSendCfg();return}
+  if(d.type==='pose'&&phase==='aim'&&cur().team!==net.myTeam){
+   let t=cur();t.x=d.x;t.y=d.y;t.a=d.a;t.facing=d.facing;t.s=d.s;if(Number.isFinite(d.f))t.fuel=d.f
+   t.tilt=CARS[t.car].hover?0:slopeAt(t.x,t.y+17);syncUI();return
+  }
+  if(d.type==='buy'&&phase==='aim'&&cur().team!==net.myTeam){buyItem(d.i,true);return}
+  if(d.type==='fire'&&phase==='aim'&&cur().team!==net.myTeam){
+   let t=cur();t.x=d.x;t.y=d.y;t.a=d.a;t.facing=d.facing;t.s=d.s
+   if(Number.isFinite(d.f))t.fuel=d.f
+   t.tilt=CARS[t.car].hover?0:slopeAt(t.x,t.y+17)
+   armed=Number.isFinite(d.armed)?d.armed:-1;used=armed>=0;charge=d.charge;releaseShot(true);return
+  }
+  if(d.type==='skip'&&phase==='aim'&&cur().team!==net.myTeam){finishTurn(true,true);return}
+  return
  }
- if(d.type==='pose'&&phase==='aim'&&cur().team!==net.myTeam){
-  let t=cur();t.x=d.x;t.y=d.y;t.a=d.a;t.facing=d.facing;t.s=d.s;t.tilt=CARS[t.car].hover?0:slopeAt(t.x,t.y+17);syncUI()
+ if(net.role==='guest'){
+  if(d.type==='room'){
+   net.active=true;net.lastHeard=Date.now();clearInterval(net.joinTimer)
+   $('#netDlg').close()
+   let myCar=selectedCar===10?randomCar():selectedCar
+   enterRoom({no:net.code,title:'好友联机房 #'+net.code,map:d.map|0,mode:d.mode||'normal',items:!!d.items,hotseat:false,slots:[['player',0,d.c0],['player',1,myCar]]})
+   setNetStatus('已加入房间 #'+net.code+'，等待房主开局…')
+   pop('已加入房间 #'+net.code+'，等待房主开局…')
+   return
+  }
+  if(d.type==='busy'){setNetStatus('该房间号已被占用，请让房主重新建房');return}
+  if(d.type==='cfg'&&curRoom){
+   curRoom.map=d.map|0;curRoom.mode=d.mode||'normal';curRoom.items=!!d.items
+   curRoom.slots[0][2]=d.c0
+   $('#roomMap').selectedIndex=Math.max(0,Math.min(MAPS.length-1,d.map|0))
+   $('#roomMode').value=curRoom.mode
+   $('#roomItemOn').checked=curRoom.items
+   renderRoom();return
+  }
+  if(d.type==='start'){
+   curRoom={no:net.code,title:'联机房 #'+net.code,map:d.map,mode:'normal',items:d.items,hotseat:false,slots:[['player',0,d.c0],['player',1,d.c1]]}
+   startMatch(d);return
+  }
+  if(d.type==='sync'&&phase!=='end'){
+   if(phase==='fly'){net.pendingSync=d;return}
+   applySnapshot(d);beginTurn(true);syncUI();return
+  }
  }
- if(d.type==='buy'&&phase==='aim'&&cur().team!==net.myTeam){buyItem(d.i,true)}
- if(d.type==='fire'&&phase==='aim'&&cur().team!==net.myTeam){
-  let t=cur();t.x=d.x;t.y=d.y;t.a=d.a;t.facing=d.facing;t.s=d.s;charge=d.charge;releaseShot(true)
- }
- if(d.type==='skip'&&phase==='aim'&&cur().team!==net.myTeam){finishTurn(true,true)}
 }
 $('#netBtn').onclick=()=>{$('#netDlg').showModal()}
 $('#netClose').onclick=()=>{$('#netDlg').close()}
 $('#netLeaveBtn').onclick=()=>{netDisconnect()}
-$('#hostBtn').onclick=()=>{
- if(typeof Peer==='undefined'){setNetStatus('联机库正在加载，请稍等 2 秒再点…');return}
- netDisconnect()
- let code=String(1000+Math.floor(Math.random()*9000))
- net.code=code;setNetStatus('正在创建房间 #'+code+'…')
- let peer=new Peer('ag248-'+code)
- net.peer=peer
- peer.on('open',()=>{
-  setNetStatus('房间 #'+code+' 已创建！把邀请链接或房间号发给好友，等待好友加入…')
-  $('#roomCodeBig').textContent='房间号：'+code;$('#inviteBar').hidden=false
- })
- peer.on('connection',conn=>bindConn(conn,'host'))
- peer.on('error',err=>setNetStatus('建房失败：'+(err.type||err.message)+'，请重试'))
+$('#hostBtn').onclick=async()=>{
+ let btn=$('#hostBtn');if(btn.disabled)return
+ btn.disabled=true
+ try{
+  setNetStatus('正在连接联机服务器…')
+  await netOpen('host')
+  $('#roomCodeBig').textContent='房间号：'+net.code
+  $('#inviteBar').hidden=false
+  setNetStatus('房间 #'+net.code+' 已创建，把房间号或邀请链接发给好友，等待加入…')
+  net.lastHeard=Date.now()
+  net.hbTimer=setInterval(()=>{
+   netSend({type:'hb'})
+   if(net.active&&Date.now()-net.lastHeard>20000){pop('好友连接超时');netDisconnect()}
+  },5000)
+ }catch(e){setNetStatus('建房失败：'+(e&&e.message||e)+'，请检查网络后重试')}
+ btn.disabled=false
 }
-$('#joinBtn').onclick=()=>{
- if(typeof Peer==='undefined'){setNetStatus('联机库正在加载，请稍等 2 秒再点…');return}
- let code=$('#joinCode').value.trim().replace(/\D/g,'')
- if(code.length<4){setNetStatus('请输入 4 位数字房间号');return}
- netDisconnect();net.code=code;setNetStatus('正在连接房间 #'+code+'…')
- let peer=new Peer();net.peer=peer
- peer.on('open',()=>{bindConn(peer.connect('ag248-'+code),'guest')})
- peer.on('error',err=>setNetStatus('加入失败：'+(err.type||err.message)+'（请确认房主在线）'))
+$('#joinBtn').onclick=async()=>{
+ let btn=$('#joinBtn');if(btn.disabled)return
+ let code=($('#joinCode').value||'').trim().toUpperCase().replace(/[^0-9A-Z]/g,'')
+ if(code.length<6){setNetStatus('请输入 6 位房间号（由字母与数字组成）');return}
+ btn.disabled=true
+ try{
+  setNetStatus('正在连接联机服务器…')
+  await netOpen('guest',code)
+  setNetStatus('正在呼叫房主 #'+code+'…')
+  let trySend=()=>netSend({type:'hello',car:selectedCar===10?randomCar():selectedCar})
+  trySend()
+  let tries=0
+  clearInterval(net.joinTimer)
+  net.joinTimer=setInterval(()=>{
+   if(net.active){clearInterval(net.joinTimer);return}
+   if(++tries>8){clearInterval(net.joinTimer);setNetStatus('没有找到房间 #'+net.code+'，请确认房主已建房、房间号正确且房主在线');netDisconnect();return}
+   trySend()
+  },2500)
+  clearInterval(net.hbTimer)
+  net.hbTimer=setInterval(()=>{if(net.active&&Date.now()-net.lastHeard>25000){pop('房主已离线');netDisconnect()}},5000)
+ }catch(e){setNetStatus('加入失败：'+(e&&e.message||e)+'，请检查网络后重试')}
+ btn.disabled=false
 }
 $('#copyLinkBtn').onclick=()=>{
  let u=location.origin+location.pathname+'?room='+net.code
- navigator.clipboard?.writeText(u).then(()=>pop('已复制邀请链接！发给好友即可开黑')).catch(()=>prompt('复制下方链接发给好友：',u))
+ navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(u).then(()=>pop('已复制邀请链接！发给好友即可开黑')).catch(()=>prompt('复制下方链接发给好友：',u)):prompt('复制下方链接发给好友：',u)
 }
 
 // 画面切换
@@ -589,6 +712,8 @@ function enterRoom(room){
  renderRoom();showScreen('scrRoom')
 }
 function renderRoom(){
+ let guestSide=net.active&&net.role==='guest'
+ $('#roomMap').disabled=guestSide;$('#roomMode').disabled=guestSide;$('#roomItemOn').disabled=guestSide;$('#roomHotseat').disabled=net.active
  let m=MAPS[$('#roomMap').selectedIndex]
  $('#mapInfoBox').innerHTML='<b style="color:#ffd066">'+m.name+'</b> ('+m.en+') · '+m.note+' · 风向视觉提示：<b style="color:#7ef2ff">'+m.cue+'</b>'
  $('#slotList').replaceChildren()
@@ -625,7 +750,7 @@ function renderCarGrid(){
   let sub=cid<10?CARS[cid].en:(CHANNELS[curChannel].allowHidden?'含红龙/铁金刚':'常规8车随机')
   b.innerHTML='<b>'+nm+'</b><small>'+sub+'</small>'
   b.prepend(cv)
-  b.onclick=()=>{selectedCar=cid;curRoom.slots[net.active&&net.role==='guest'?1:0][2]=cid;if(net.active&&net.role==='guest')netSend({type:'car',car:cid===10?randomCar():cid});sfx.click();renderRoom()}
+  b.onclick=()=>{selectedCar=cid;curRoom.slots[net.active&&net.role==='guest'?1:0][2]=cid;if(net.active&&net.role==='guest')netSend({type:'car',car:cid===10?randomCar():cid});else if(net.role==='host'&&net.active)netSendCfg();sfx.click();renderRoom()}
   $('#carGrid').append(b)
  })
  if(selectedCar===10){
@@ -637,9 +762,9 @@ function renderCarGrid(){
    +car.skills.map((sk,i)=>'<div><b style="color:#ffd066">W'+(i+1)+' '+sk.name+'</b> · '+TRAITS[sk.type]+'（威力 '+sk.power+(sk.n>1?'×'+sk.n:'')+' · 耗油 '+cost[i]+(i?' · 行动+'+(i*50):'')+'）</div>').join('')
  }
 }
-$('#roomMap').onchange=()=>{curRoom.map=$('#roomMap').selectedIndex;renderRoom()}
-$('#roomMode').onchange=()=>{curRoom.mode=$('#roomMode').value;renderRoom()}
-$('#roomItemOn').onchange=()=>{curRoom.items=$('#roomItemOn').checked}
+$('#roomMap').onchange=()=>{curRoom.map=$('#roomMap').selectedIndex;renderRoom();netSendCfg()}
+$('#roomMode').onchange=()=>{curRoom.mode=$('#roomMode').value;renderRoom();netSendCfg()}
+$('#roomItemOn').onchange=()=>{curRoom.items=$('#roomItemOn').checked;netSendCfg()}
 $('#roomHotseat').onchange=()=>{curRoom.hotseat=$('#roomHotseat').checked}
 $('#unlockHidden').onchange=()=>renderRoom()
 $('#makeRoomBtn').onclick=()=>{sfx.click();enterRoom({no:100+Math.floor(Math.random()*899),title:'我的对战房间',map:0,mode:'normal',items:true,hotseat:false,slots:[['player',0,0],['ai',1,1]]})}
@@ -918,7 +1043,7 @@ function advanceTurn(){
  while(queue.length&&!players[queue[0]].hp)queue.shift()
  turn=queue.length?queue.shift():alive().sort((a,b)=>a.rate-b.rate||a.order-b.order)[0].id
  round++;beginTurn(false)
- if(net.active&&net.role==='host')netSend({type:'turn',turn,round,wind,crate})
+ if(net.active&&net.role==='host')netSend(netSnapshot())
 }
 function syncUI(){
  let t=cur(),can=human()&&!hold,sp=armed===6?'发射救护弹':armed===12?'发射跳跃定位':''
@@ -975,7 +1100,7 @@ function openCrate(collector,pos){
  }
 }
 function buyItem(i,fromNet=false){
- let p=cur(),[n,price,rate,,ends]=ITEMS[i];if(used||noItems||p.cash<price)return
+ let p=cur(),[n,price,rate,,ends]=ITEMS[i];if(used||noItems)return;if(!fromNet&&p.cash<price)return
  if(net.active&&!fromNet)netSend({type:'buy',i})
  used=true;armed=i;p.cash-=price;itemSpent[p.team]+=price;p.rate+=rate;pop(p.name+' 使用 '+n);sfx.click()
  if(i===0)other().blind=3
@@ -1019,7 +1144,7 @@ function releaseShot(fromNet=false){
  if(phase!=='aim'||(!fromNet&&isHuman()&&!hold)||paused)return
  sfxCharge(false);sfx.fire()
  let t=cur(),sk=skill(),sp=armed===6||armed===12
- if(net.active&&!fromNet)netSend({type:'fire',x:t.x,y:t.y,a:t.a,facing:t.facing,s:t.s,charge})
+ if(net.active&&!fromNet)netSend({type:'fire',x:t.x,y:t.y,a:t.a,facing:t.facing,s:t.s,charge,armed,f:t.fuel})
  hold=false;if(!sp){spent+=cost[t.s];t.fuel-=cost[t.s]}
  t.prev=Math.round(charge);balls=[];events=[]
  let n=sp?1:['扇形','追光','连击'].includes(sk.type)?sk.n:1
@@ -1087,7 +1212,7 @@ function finishTurn(skip=false,fromNet=false){
 }
 function settle(){
  if(settlement||hotseat)return
- let w=alive(),myTeam=players[0].team,won=w.length&&w[0].team===myTeam
+ let w=alive(),myTeam=net.active?net.myTeam:players[0].team,won=w.length&&w[0].team===myTeam
  let total=players.length,nt=new Set(players.map(p=>p.team)).size
  let rpD=won?Math.round((8+(total-2)*4)*(nt>2?1.5:1)):-Math.round(5+(total-2)*5/6)
  let totSpent=itemSpent.reduce((a,b)=>a+b,0),mySpent=itemSpent[myTeam]||0
@@ -1100,6 +1225,7 @@ function settle(){
 
 // 更新循环
 function update(dt){
+ if(DBG)document.body.dataset.ag=JSON.stringify({turn,round,phase,wind,rate:players.map(p=>p.rate),hp:players.map(p=>p.hp),queue:queue.slice()})
  age+=dt;shake=Math.max(0,shake-dt*26);notices=notices.filter(n=>(n.life-=dt)>0);fx=fx.filter(e=>(e.life-=dt)>0)
  for(let b of booms)b.t+=dt*18;booms=booms.filter(b=>b.t<(ASSETS?.fx?.[b.key]?.frames?.length||8))
  for(let p of players){if(p.flash>0)p.flash=Math.max(0,p.flash-dt);p.moving=false}
@@ -1124,7 +1250,7 @@ function update(dt){
      syncUI()
     }
    }
-   if(moved&&net.active&&age-net.lastSync>.08){net.lastSync=age;netSend({type:'pose',x:t.x,y:t.y,a:t.a,facing:t.facing,s:t.s})}
+   if(moved)netPose()
   }
  }else if(phase==='fly'){
   let rem=[]
@@ -1146,7 +1272,10 @@ function update(dt){
   }
   balls=rem;focus=balls.find(o=>o.delay<=0)||events[0]||null
   if(!balls.length&&!events.length)finishTurn()
- }else if((wait-=dt)<=0&&new Set(alive().map(p=>p.team)).size>1)advanceTurn()
+ }else if((wait-=dt)<=0){
+  if(net.pendingSync&&net.role==='guest'){let d=net.pendingSync;net.pendingSync=null;applySnapshot(d);beginTurn(true);syncUI()}
+  else if(new Set(alive().map(p=>p.team)).size>1)advanceTurn()
+ }
 
  for(let p of alive()){
   let wasAbove=p.y<=475;p.y=Math.min(p.y+dt*380,floorAt(p.x,p.y+17)-17)
@@ -1308,10 +1437,10 @@ $('#shopBtn').onclick=()=>{
  $('#shopDlg').showModal()
 }
 $('#shopClose').onclick=()=>{$('#shopDlg').close();paused=false;last=0}
-$('#flipBtn').onclick=()=>{if(human()&&!hold&&!cur().lock){cur().facing*=-1;sfx.click();syncUI()}}
+$('#flipBtn').onclick=()=>{if(human()&&!hold&&!cur().lock){cur().facing*=-1;sfx.click();syncUI();netPose(true)}}
 $('#nextTargetBtn').onclick=()=>{if(!human()||hold)return;let l=enemies();selected=l[(l.findIndex(p=>p.id===selected)+1)%l.length].id;sfx.click();syncUI()}
 $('#skipBtn').onclick=()=>{if(human()&&!hold)finishTurn(true)}
-;[...document.querySelectorAll('#skillBtns button')].forEach((b,i)=>b.onclick=()=>{if(human()&&!hold&&!(extra&&i===2)&&cur().fuel>=cost[i]){cur().s=i;sfx.click();syncUI()}})
+;[...document.querySelectorAll('#skillBtns button')].forEach((b,i)=>b.onclick=()=>{if(human()&&!hold&&!(extra&&i===2)&&cur().fuel>=cost[i]){cur().s=i;sfx.click();syncUI();netPose(true)}})
 for(let b of [...document.querySelectorAll('[data-k]'),$('#fireBtn')]){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(b.id==='fireBtn')pressFire();else if(human())keys[b.dataset.k]=1}
  b.onpointerup=()=>{if(b.id==='fireBtn'&&hold)releaseShot();else delete keys[b.dataset.k]}
@@ -1334,7 +1463,7 @@ c.onpointerdown=e=>{
  let t=cur(),dx=x-t.x,dy=(t.y-16)-y,dist=Math.hypot(dx,dy)
  if(dist>16&&dist<74&&!t.lock){
   let f=dx<0?-1:1,ang=Math.atan2(dy,Math.abs(dx))*180/pi,car=CARS[t.car],rel=ang-(car.hover?0:-f*(t.tilt||0)*180/pi)
-  if(rel>=car.minA-10&&rel<=car.maxA+10){t.facing=f;t.a=clamp(rel,car.minA,car.maxA);sfx.click();syncUI();return}
+  if(rel>=car.minA-10&&rel<=car.maxA+10){t.facing=f;t.a=clamp(rel,car.minA,car.maxA);sfx.click();syncUI();netPose(true);return}
  }
  let p=enemies().find(p=>!p.hide&&Math.hypot(p.x-x,p.y-y-12)<48)
  if(p){selected=p.id;sfx.click();syncUI()}
@@ -1360,9 +1489,15 @@ function frame(now){
  if(!paused&&$('#scrBattle').classList.contains('active')){update(dt);draw()}
  requestAnimationFrame(frame)
 }
+// 窗口被遮挡或切到后台时浏览器会暂停 requestAnimationFrame，这里用定时器兜底，保证联机对局不会卡住
+setInterval(()=>{
+ if(paused||!$('#scrBattle').classList.contains('active'))return
+ if(performance.now()-last>260)update(.05)
+},50)
+let DBG=new URLSearchParams(location.search).has('debug')
 renderProfile();renderLobby();bootAssets();requestAnimationFrame(frame)
-// 若通过邀请链接 ?room=XXXX 打开，自动弹窗并填入房间号
-{let rc=new URLSearchParams(location.search).get('room');if(rc){$('#joinCode').value=rc;$('#netDlg').showModal();setNetStatus('检测到好友邀请房间 #'+rc+'，点击「加入房间」即可开黑！')}}
+// 若通过邀请链接 ?room=XXXXXX 打开，自动填入房间号并直接加入
+{let rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^0-9A-Z]/g,'');if(rc){$('#joinCode').value=rc;$('#netDlg').showModal();setNetStatus('检测到好友邀请房间 #'+rc+'，正在自动加入…');setTimeout(()=>$('#joinBtn').click(),400)}}
 </script>
 </body>
 </html>
