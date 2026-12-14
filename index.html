@@ -206,13 +206,13 @@ dialog::backdrop{background:#050912cc}
 
 <dialog id="netDlg">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-    <h2 style="margin:0;font-size:17px;color:#ffd066">好友在线联机 · 6 位房间号</h2>
+    <h2 style="margin:0;font-size:17px;color:#ffd066">好友在线联机 · 4 位房号</h2>
     <button id="netClose">关闭</button>
   </div>
-  <p style="font-size:12px;color:#aac4e4;margin:8px 0">房主点「创建联机房」得到 6 位房间号，把房间号或邀请链接发给好友；好友打开网页输入房间号即可 1v1 对战。联机走公共 MQTT 中继，不需要自建服务器，也不需要双方在同一网络。</p>
+  <p style="font-size:12px;color:#aac4e4;margin:8px 0">房主点「创建联机房」自动生成 4 位房号（也可以在框里先填一个想要的房号再点创建）；把房号或邀请链接发给好友，好友打开网页输入房号即可 1v1 对战。</p>
   <div class="grp" style="margin:10px 0">
     <button class="pri" id="hostBtn">创建联机房</button>
-    <input id="joinCode" placeholder="输入6位房间号" maxlength="8" style="width:150px;padding:7px 10px;background:#0b1322;border:1px solid #41597d;border-radius:6px">
+    <input id="joinCode" placeholder="输入4位房号" maxlength="8" style="width:150px;padding:7px 10px;background:#0b1322;border:1px solid #41597d;border-radius:6px">
     <button class="cyan" id="joinBtn">加入房间</button>
     <button id="netLeaveBtn" hidden>断开联机</button>
   </div>
@@ -496,7 +496,8 @@ class MiniMqtt{
  close(){clearInterval(this.ping);try{this.ws&&this.ws.close()}catch{}}
 }
 
-function netCode(){let s='';for(let i=0;i<6;i++)s+=NET_CODE_CHARS[Math.floor(Math.random()*NET_CODE_CHARS.length)];return s}
+const normCode=v=>(v||'').trim().toUpperCase().replace(/[^0-9A-Z]/g,'')
+function netCode(){return String(1000+Math.floor(Math.random()*9000))}
 function netTopic(){return NET_PREFIX+net.code}
 function setNetStatus(txt){$('#netStatus').textContent='当前状态：'+txt;$('#netLeaveBtn').hidden=!net.mqtt;$('#netBtn').textContent=net.active?'联机中 ('+net.code+')':'好友联机'}
 function netSend(msg){if(!net.mqtt||!net.mqtt.ws||net.mqtt.ws.readyState!==1)return;msg.from=net.clientId;try{net.mqtt.pub(netTopic(),JSON.stringify(msg))}catch{}}
@@ -515,7 +516,8 @@ function netDisconnect(silent){
 async function netOpen(role,code){
  netDisconnect(true)
  net.role=role;net.myTeam=role==='host'?0:1
- net.code=role==='host'?netCode():(code||'').toUpperCase()
+ let want=normCode(code)
+ net.code=role==='host'?(want.length>=4&&want.length<=8?want:netCode()):want
  net.clientId=(role==='host'?'h':'g')+Date.now().toString(36)+Math.random().toString(36).slice(2,6)
  let err=null
  for(const url of MQTT_URLS){
@@ -628,7 +630,7 @@ $('#hostBtn').onclick=async()=>{
  btn.disabled=true
  try{
   setNetStatus('正在连接联机服务器…')
-  await netOpen('host')
+  await netOpen('host',$('#joinCode').value)
   $('#roomCodeBig').textContent='房间号：'+net.code
   $('#inviteBar').hidden=false
   setNetStatus('房间 #'+net.code+' 已创建，把房间号或邀请链接发给好友，等待加入…')
@@ -642,8 +644,8 @@ $('#hostBtn').onclick=async()=>{
 }
 $('#joinBtn').onclick=async()=>{
  let btn=$('#joinBtn');if(btn.disabled)return
- let code=($('#joinCode').value||'').trim().toUpperCase().replace(/[^0-9A-Z]/g,'')
- if(code.length<6){setNetStatus('请输入 6 位房间号（由字母与数字组成）');return}
+ let code=normCode($('#joinCode').value)
+ if(code.length<4||code.length>8){setNetStatus('请输入 4 位房号，例如 4855');return}
  btn.disabled=true
  try{
   setNetStatus('正在连接联机服务器…')
@@ -1497,7 +1499,7 @@ setInterval(()=>{
 let DBG=new URLSearchParams(location.search).has('debug')
 renderProfile();renderLobby();bootAssets();requestAnimationFrame(frame)
 // 若通过邀请链接 ?room=XXXXXX 打开，自动填入房间号并直接加入
-{let rc=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^0-9A-Z]/g,'');if(rc){$('#joinCode').value=rc;$('#netDlg').showModal();setNetStatus('检测到好友邀请房间 #'+rc+'，正在自动加入…');setTimeout(()=>$('#joinBtn').click(),400)}}
+{let rc=normCode(new URLSearchParams(location.search).get('room'));if(rc.length>=4){$('#joinCode').value=rc;$('#netDlg').showModal();setNetStatus('检测到好友邀请房间 #'+rc+'，正在自动加入…');setTimeout(()=>$('#joinBtn').click(),400)}}
 </script>
 </body>
 </html>
